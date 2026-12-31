@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { UserProfile } from "@/lib/diary/types";
-import { isFirebaseConfigured } from "@/lib/firebase/client";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
 
 type Status = "loading" | "signed-out" | "signed-in";
 
@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await Promise.race([flush(), new Promise((r) => setTimeout(r, 4000))]);
     closeSession();
     if (isFirebaseConfigured) {
-      const { signOutAndClear } = await import("@/lib/firebase/auth");
+      const { signOutAndClear } = await import("@/lib/firebase/signOut");
       await signOutAndClear();
     } else {
       localStorage.removeItem(LOCAL_KEY);

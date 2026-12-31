@@ -1,9 +1,8 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isFirebaseConfigured } from "@/lib/firebase/client";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { RIBBONS } from "@/lib/diary/constants";
 import { COVER_H, COVER_W, CoverFace } from "../book/Cover";
 import { useAuth } from "./AuthProvider";
@@ -43,13 +42,7 @@ export function SignInScreen() {
   const ribbon = RIBBONS.burgundy;
   return (
     <main className="signin">
-      <motion.div
-        className="signin-book"
-        initial={{ opacity: 0, y: 26, rotate: -5 }}
-        animate={{ opacity: 1, y: 0, rotate: -3 }}
-        transition={{ duration: 1, ease: [0.2, 0.7, 0.2, 1] }}
-        aria-hidden
-      >
+      <div className="signin-book" aria-hidden>
         <div className="signin-pages" />
         <span
           className="signin-ribbon"
@@ -58,14 +51,9 @@ export function SignInScreen() {
         <div className="signin-cover" style={{ width: COVER_W, height: COVER_H }}>
           <CoverFace title="My Diary" color="brown" />
         </div>
-      </motion.div>
+      </div>
 
-      <motion.section
-        className="signin-note"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, delay: 0.25 }}
-      >
+      <section className="signin-note">
         <h1>{!isFirebaseConfigured ? "Your diary" : joining ? "Start your diary" : "Welcome back"}</h1>
         <p>
           {joining || !isFirebaseConfigured
@@ -99,7 +87,7 @@ export function SignInScreen() {
           </>
         )}
         <p className="hint">Only you can open your diary.</p>
-      </motion.section>
+      </section>
     </main>
   );
 }

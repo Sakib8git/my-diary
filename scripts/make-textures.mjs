@@ -29,8 +29,8 @@ await sharp(
   .normalise({ lower: 1, upper: 99 })
   .linear(0.62, 52)
   .blur(0.6)
-  .webp({ quality: 74 })
-  .toFile(out("leather.webp"));
+  .toBuffer()
+  .then((b) => sharp(b).resize(620).webp({ quality: 40, effort: 6 }).toFile(out("leather.webp")));
 
 // Paper: soft mottling plus fine fibres. Close to white, multiplied over the paper tone.
 const mottle = await sharp(
@@ -69,8 +69,8 @@ await sharp(mottle)
   .composite([{ input: fibre, blend: "multiply" }])
   .greyscale()
   .linear(1.08, 0)
-  .webp({ quality: 62 })
-  .toFile(out("paper.webp"));
+  .toBuffer()
+  .then((b) => sharp(b).resize(840).webp({ quality: 50, effort: 6 }).toFile(out("paper.webp")));
 
 // Desk: long walnut grain, broken into planks.
 const W = 2000;

@@ -3,8 +3,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createLocalBackend } from "@/lib/backend/local";
-import type { UserProfile } from "@/lib/diary/types";
-import { isFirebaseConfigured } from "@/lib/firebase/client";
+import { FONT_IDS, FONTS } from "@/lib/diary/constants";
+import type { FontId, UserProfile } from "@/lib/diary/types";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
 import {
   closeSession,
   goToPage,
@@ -78,12 +79,21 @@ export function DiaryRoom({ profile }: { profile: UserProfile }) {
   }, [profile, attempt]);
 
   useEffect(() => {
-    // The faces used on the page are fetched early so the ink never flashes in another hand.
-    for (const f of ["caveat", "dancing", "kalam", "patrick", "indie", "shadows", "homemade"]) {
-      const family = getComputedStyle(document.documentElement).getPropertyValue(`--font-${f}`);
-      if (family) void document.fonts.load(`20px ${family.split(",")[0]}`).catch(() => {});
-    }
-  }, []);
+    // Handwriting is fetched before it is needed, so ink never flashes in another hand. The
+    // faces not in use wait until the diary has opened, to keep slow connections free for it.
+    if (!ready) return;
+    const load = (faces: FontId[]) => {
+      for (const f of faces) {
+        const family = getComputedStyle(document.documentElement).getPropertyValue(
+          FONTS[f].css.slice(4, -1),
+        );
+        if (family) void document.fonts.load(`20px ${family.split(",")[0]}`).catch(() => {});
+      }
+    };
+    load([useDiary.getState().prefs.pen.font]);
+    const later = setTimeout(() => load(FONT_IDS), 4000);
+    return () => clearTimeout(later);
+  }, [ready]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

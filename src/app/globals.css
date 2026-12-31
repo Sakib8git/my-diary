@@ -1513,6 +1513,16 @@ button:disabled {
     0 4px 8px rgb(0 0 0 / 0.5),
     18px 34px 70px rgb(0 0 0 / 0.6);
 }
+/* Moves without hiding: the page is readable before any script has arrived. */
+@keyframes settle {
+  from {
+    transform: translateY(22px) rotate(-5deg);
+  }
+}
+.signin-book {
+  transform: rotate(-3deg);
+  animation: settle 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
 .signin-pages {
   position: absolute;
   inset: 7px -5px -5px 6px;

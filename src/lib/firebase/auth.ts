@@ -1,10 +1,26 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
-import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from "firebase/firestore";
+import {
+  connectAuthEmulator,
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  type Auth,
+} from "firebase/auth";
 import type { UserProfile } from "../diary/types";
-import { firebase } from "./client";
+import { firebaseApp } from "./app";
+import { emulated } from "./config";
+
+let instance: Auth | null = null;
+
+export function firebaseAuth(): Auth {
+  if (instance) return instance;
+  instance = getAuth(firebaseApp());
+  if (emulated) connectAuthEmulator(instance, "http://127.0.0.1:9099", { disableWarnings: true });
+  return instance;
+}
 
 export function watchUser(onUser: (profile: UserProfile | null) => void) {
-  return onAuthStateChanged(firebase().auth, (user) =>
+  return onAuthStateChanged(firebaseAuth(), (user) =>
     onUser(
       user && {
         uid: user.uid,
@@ -33,28 +49,12 @@ export async function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try {
-    await signInWithPopup(firebase().auth, provider);
+    await signInWithPopup(firebaseAuth(), provider);
   } catch (e) {
     const code = (e as { code?: string }).code ?? "";
     // Closing the window is a choice, not an error.
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
     console.error("Sign-in failed", e);
     throw new Error(MESSAGES[code] ?? "Signing in didn’t work. Please try again.");
-  }
-}
-
-/** Signs out and removes the diary's offline copy, unless some of it has yet to be uploaded. */
-export async function signOutAndClear() {
-  const { auth, db } = firebase();
-  const synced = await Promise.race([
-    waitForPendingWrites(db).then(() => true),
-    new Promise<false>((r) => setTimeout(() => r(false), 3000)),
-  ]).catch(() => false);
-  await signOut(auth);
-  try {
-    await terminate(db);
-    if (synced) await clearIndexedDbPersistence(db);
-  } catch (e) {
-    console.warn("The offline copy could not be cleared", e);
   }
 }

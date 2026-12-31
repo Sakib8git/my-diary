@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromCache,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -49,6 +50,9 @@ export function createFirebaseBackend(): DiaryBackend {
     kind: "firebase",
 
     async loadPreferences(profile) {
+      // The copy on this device opens the diary at once; the live subscription catches it up.
+      const cached = await getDocFromCache(userRef(profile.uid)).catch(() => null);
+      if (cached?.exists()) return cached.data().preferences ?? {};
       const snap = await getDoc(userRef(profile.uid));
       const { displayName, email, photoURL } = profile;
       if (!snap.exists()) {
@@ -89,7 +93,10 @@ export function createFirebaseBackend(): DiaryBackend {
     },
 
     async loadPage(uid, meta) {
-      const snap = await getDoc(pageRef(uid, meta.id));
+      // A cached page with the entry's latest revision needs no trip to the server.
+      const cached = await getDocFromCache(pageRef(uid, meta.id)).catch(() => null);
+      const fresh = cached?.exists() && cached.data().rev === meta.rev;
+      const snap = fresh ? cached : await getDoc(pageRef(uid, meta.id));
       if (snap.exists()) {
         const d = snap.data();
         // Offline, an old cached copy must not be edited over newer work on the server.
