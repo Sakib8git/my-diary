@@ -10,9 +10,9 @@
     "textures": "node scripts/make-textures.mjs",
     "test": "vitest run tests/diary.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:rules": "npx firebase-tools@latest emulators:exec --only firestore,storage --project demo-diary \"vitest run tests/rules.test.ts\"",
+    "test:rules": "npx firebase-tools@latest emulators:exec --only firestore --project demo-diary \"vitest run tests/rules.test.ts\"",
     "emulators": "npx firebase-tools@latest emulators:start --project demo-diary",
-    "deploy:rules": "npx firebase-tools@latest deploy --only firestore,storage"
+    "deploy:rules": "npx firebase-tools@latest deploy --only firestore"
   },
   "dependencies": {
     "@tiptap/extension-text-align": "^3.35.3",

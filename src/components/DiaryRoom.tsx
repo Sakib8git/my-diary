@@ -82,12 +82,15 @@ export function DiaryRoom({ profile }: { profile: UserProfile }) {
     // Handwriting is fetched before it is needed, so ink never flashes in another hand. The
     // faces not in use wait until the diary has opened, to keep slow connections free for it.
     if (!ready) return;
+    const root = getComputedStyle(document.documentElement);
+    const bangla = useDiary.getState().entries.some((e) => /[\u0980-\u09ff]/.test(e.title + e.text));
     const load = (faces: FontId[]) => {
       for (const f of faces) {
-        const family = getComputedStyle(document.documentElement).getPropertyValue(
-          FONTS[f].css.slice(4, -1),
-        );
-        if (family) void document.fonts.load(`20px ${family.split(",")[0]}`).catch(() => {});
+        for (const [css, sample] of [[FONTS[f].css, "a"], [FONTS[f].bangla, "আ"]]) {
+          if (sample === "আ" && !bangla) continue;
+          const family = root.getPropertyValue(css.slice(4, -1));
+          if (family) void document.fonts.load(`300 20px ${family.split(",")[0]}`, sample).catch(() => {});
+        }
       }
     };
     load([useDiary.getState().prefs.pen.font]);

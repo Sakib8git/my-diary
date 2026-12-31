@@ -49,6 +49,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
   const progress = useMotionValue(0);
   const playing = useRef<AnimationPlaybackControls | null>(null);
   const drag = useRef<{ id: number; x: number; moved: boolean; dir: 1 | -1 } | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number; at: number } | null>(null);
 
   const open = phase === "open" && settled === "open";
   // A page requested by a button, a key, the ribbon or the contents list.
@@ -64,7 +65,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
   }, []);
 
   const quick = awaitingFocus && Math.abs(target - shown) <= 1;
-  const duration = still ? 0.01 : quick ? 0.75 : 1.15;
+  const duration = still ? 0.01 : quick ? 0.75 : double ? 1.15 : 0.85;
 
   useLayoutEffect(() => {
     if (!turn || turn.dragged) return;
@@ -111,16 +112,19 @@ export function Book({ scale, double, phase, onOpen }: Props) {
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, x: e.clientX, moved: false, dir };
   };
+  const lift = (dir: 1 | -1) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    progress.set(dir === 1 ? 0 : 1);
+    setTurn({ from: shown, to: shown + dir, dragged: true });
+  };
   const cornerMove = (e: PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const moved = (d.x - e.clientX) * d.dir;
     if (!d.moved) {
       if (moved < 6) return;
+      lift(d.dir);
       d.moved = true;
-      (document.activeElement as HTMLElement | null)?.blur();
-      progress.set(d.dir === 1 ? 0 : 1);
-      setTurn({ from: shown, to: shown + d.dir, dragged: true });
     }
     const p = Math.min(0.98, Math.max(0.02, moved / span));
     progress.set(d.dir === 1 ? p : 1 - p);
@@ -143,6 +147,42 @@ export function Book({ scale, double, phase, onOpen }: Props) {
         finish(complete ? to : shown);
       },
     });
+  };
+
+  /* Swiping anywhere on the paper with a finger. */
+  const swipeDown = (e: PointerEvent) => {
+    const t = e.target as Element;
+    // Handles, photos and the drawing surface have their own use for a moving finger.
+    const busy = t.closest(".block-tools, .photo, .ink-layer, .corner");
+    if (e.pointerType !== "touch" || !e.isPrimary || !open || turn || busy || !t.closest(".page-slot")) {
+      touch.current = null;
+      return;
+    }
+    touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+  };
+  const swipeMove = (e: PointerEvent<HTMLDivElement>) => {
+    const t = touch.current;
+    if (!t || t.id !== e.pointerId) {
+      if (drag.current) cornerMove(e);
+      return;
+    }
+    const dx = e.clientX - t.x;
+    const dy = e.clientY - t.y;
+    if (Math.hypot(dx, dy) < 10) return;
+    touch.current = null;
+    // Up and down scrolls; a long press first means text is being selected.
+    if (Math.abs(dx) < Math.abs(dy) * 1.4 || e.timeStamp - t.at > 450) return;
+    const dir = dx < 0 ? 1 : -1;
+    if (dir === 1 ? shown >= last : shown <= (double ? 0 : 1)) return;
+    // The page under the finger is about to be replaced by the turning leaf, so the gesture
+    // has to belong to something that stays.
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, x: e.clientX, moved: true, dir };
+    lift(dir);
+  };
+  const swipeUp = (e: PointerEvent) => {
+    touch.current = null;
+    cornerUp(e);
   };
 
   useEffect(() => {
@@ -195,7 +235,14 @@ export function Book({ scale, double, phase, onOpen }: Props) {
   };
 
   return (
-    <div className="book-scene" style={{ width: fullW * scale, height: COVER_H * scale }}>
+    <div
+      className="book-scene"
+      style={{ width: fullW * scale, height: COVER_H * scale }}
+      onPointerDownCapture={swipeDown}
+      onPointerMove={swipeMove}
+      onPointerUp={swipeUp}
+      onPointerCancel={swipeUp}
+    >
       <div style={{ width: fullW, height: COVER_H, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
         <motion.div
           className="book"
@@ -260,9 +307,6 @@ export function Book({ scale, double, phase, onOpen }: Props) {
               style={{ left: BOARD, top: BOARD + PAGE_H - 62 }}
               aria-label="Previous page"
               onPointerDown={(e) => cornerDown(e, -1)}
-              onPointerMove={cornerMove}
-              onPointerUp={cornerUp}
-              onPointerCancel={cornerUp}
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && turnBy(-1)}
             />
           )}
@@ -273,9 +317,6 @@ export function Book({ scale, double, phase, onOpen }: Props) {
               style={{ left: spineX + PAGE_W - 62, top: BOARD + PAGE_H - 62 }}
               aria-label="Next page"
               onPointerDown={(e) => cornerDown(e, 1)}
-              onPointerMove={cornerMove}
-              onPointerUp={cornerUp}
-              onPointerCancel={cornerUp}
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && turnBy(1)}
             />
           )}

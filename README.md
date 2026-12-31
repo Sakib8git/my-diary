@@ -2,7 +2,7 @@
 
 A private diary that looks and behaves like a leather-bound book: handwriting on ruled paper, ink, highlighter, photos, a ribbon, and pages that bend when you turn them.
 
-Next.js 16, TypeScript, Tailwind CSS 4, Framer Motion, TipTap, Firebase (Authentication, Firestore, Storage).
+Next.js 16, TypeScript, Tailwind CSS 4, Framer Motion, TipTap, Firebase (Authentication, Firestore).
 
 ## Try it now
 
@@ -31,11 +31,7 @@ Open http://localhost:3000. Until Firebase is configured, the sign-in page offer
 
 **Firestore Database > Create database**, in **production mode**, in the region nearest you. The region can't be changed later.
 
-### 4. Turn on photo storage
-
-**Storage > Get started.** Firebase asks for the pay-as-you-go (Blaze) plan before it creates a storage bucket; check the current free allowance and set a budget alert. Everything except photos works without this step.
-
-### 5. Add your settings
+### 4. Add your settings
 
 ```bash
 cp .env.example .env.local
@@ -43,7 +39,7 @@ cp .env.example .env.local
 
 Fill in the values from step 1 and restart `npm run dev`. `.env.local` is ignored by git. These values are public identifiers, not passwords; the rules in the next step are what keep the diary private.
 
-### 6. Publish the security rules
+### 5. Publish the security rules
 
 **Do this before writing anything.** Without it, Firestore refuses every read and write.
 
@@ -53,7 +49,7 @@ npx firebase-tools use --add
 npm run deploy:rules
 ```
 
-If you skipped Storage, deploy only the database rules: `npx firebase-tools deploy --only firestore`. You can also paste `firestore.rules` and `storage.rules` into the **Rules** tabs in the console.
+You can also paste `firestore.rules` into Firestore's **Rules** tab in the console.
 
 ## Publish on Netlify
 
@@ -77,7 +73,7 @@ If you skipped Storage, deploy only the database rules: `npx firebase-tools depl
 
 - **Write** anywhere: click the paper and type. Hover or tap a block for its move, resize and delete handles. When a page fills up, the text runs on to the next one.
 - **Font and size** change the whole block, or only the selected words. **Colour** with nothing selected acts like picking up another pen.
-- **Turn pages** with the side arrows, the arrow keys, or by dragging a bottom corner.
+- **Turn pages** with the side arrows, the arrow keys, by dragging a bottom corner, or by swiping with a finger.
 - **Ribbon**: click it to mark the page. From any other page, clicking it takes you back. Click it on the marked page to lift it off. The bookmark button moves it to the page you're on.
 - **Date**: click the date on a page to change it. Pages sort themselves by date.
 - **Undo** covers text, ink and photos together, one page at a time.
@@ -94,7 +90,7 @@ src/
   store/diary.ts       entries, page content, autosave, navigation
   store/ui.ts          tools and selection
   lib/backend/         storage interface and the on-device version
-  lib/firebase/        Firebase setup, sign-in, Firestore and Storage
+  lib/firebase/        Firebase setup, sign-in, Firestore
   lib/diary/           types, ink codec and rendering, text measuring
 ```
 
@@ -108,7 +104,7 @@ src/
 users/{uid}                                        name, email, photo, preferences
 users/{uid}/diaryEntries/{entryId}                 date, title, plain text, order, timestamps
 users/{uid}/diaryEntries/{entryId}/content/page    text with formatting, photos, ink
-Storage: users/{uid}/diaryImages/{entryId}/{id}    photos
+users/{uid}/diaryEntries/{entryId}/images/{id}     photos, shrunk to fit the database
 ```
 
 Entries are split in two so that opening the diary loads only the light half; page content is fetched as you approach it. Page numbers come from the date order rather than being stored, so inserting a page never means rewriting the others. The bookmark is a preference because there is only one ribbon.
@@ -118,7 +114,8 @@ Entries are split in two so that opening the diary loads only the light half; pa
 ## Good to know
 
 - If the same page is edited on two devices at once, the most recent save wins.
-- Photos need a connection to upload.
+- Photos are shrunk to about 1280 pixels and kept in Firestore, so no paid plan is needed. The free plan stores 1 GiB, roughly a few thousand photos.
+- Bangla text uses a handwriting font too; see `src/fonts/README.md` for its license.
 - A page holds roughly 900 KB of writing and ink. If a drawing reaches that, the diary asks you to carry on on a new page.
 - Signing out removes the offline copy from the browser, unless some changes haven't uploaded yet or the diary is open in another tab.
 - The diary is private to your account but is not end-to-end encrypted: anyone with owner access to the Firebase project can read its data.

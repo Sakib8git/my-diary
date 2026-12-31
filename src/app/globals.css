@@ -144,6 +144,8 @@ button:disabled {
 
 .page-slot {
   position: absolute;
+  /* Sideways movement belongs to the page turn; the browser keeps scrolling. */
+  touch-action: pan-y;
   width: 560px;
   height: 800px;
 }
@@ -250,7 +252,7 @@ button:disabled {
   overflow: hidden;
   white-space: nowrap;
   text-align: center;
-  font-family: var(--font-dancing), cursive;
+  font-family: var(--font-dancing), var(--font-bn-ani), cursive;
   font-size: 29px;
   line-height: 44px;
   color: #3a2b20;
@@ -304,7 +306,7 @@ button:disabled {
   position: absolute;
   left: 50px;
   top: 114px;
-  font-family: var(--font-caveat), cursive;
+  font-family: var(--font-caveat), var(--font-bn-ani), cursive;
   font-size: 26px;
   line-height: 32px;
   color: rgb(58 60 90 / 0.5);
@@ -753,7 +755,7 @@ button:disabled {
   font-style: italic;
 }
 .bookplate-name {
-  font-family: var(--font-dancing), cursive;
+  font-family: var(--font-dancing), var(--font-bn-ani), cursive;
   font-size: 28px;
 }
 
@@ -1558,7 +1560,7 @@ button:disabled {
     0 16px 40px rgb(0 0 0 / 0.45);
 }
 .signin-note h1 {
-  font-family: var(--font-dancing), cursive;
+  font-family: var(--font-dancing), var(--font-bn-ani), cursive;
   font-size: 38px;
   line-height: 1.1;
 }

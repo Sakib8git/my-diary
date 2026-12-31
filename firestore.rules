@@ -43,6 +43,17 @@ service cloud.firestore {
         allow update: if isOwner(uid) && validEntry()
           && request.resource.data.createdAt == resource.data.createdAt;
 
+        // Photos: written once, then only read or deleted.
+        match /images/{imageId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && request.resource.data.keys().hasOnly(['userId', 'type', 'data'])
+            && request.resource.data.userId == uid
+            && request.resource.data.type in ['image/webp', 'image/jpeg']
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() <= 900000;
+        }
+
         match /content/{docId} {
           function validPage() {
             let d = request.resource.data;

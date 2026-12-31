@@ -201,7 +201,9 @@ export const TextBlock = memo(function TextBlock({ entryId, element, scale }: Pr
     }
     if (checkFit.current || element.needsFlow) {
       checkFit.current = false;
-      // Measuring with a fallback font would break the text in the wrong place.
+      // Measuring with a fallback font would break the text in the wrong place. Reading the
+      // height first makes the browser notice any font this text has only just called for.
+      void box.current?.offsetHeight;
       if (document.fonts.status === "loaded") flow();
       else void document.fonts.ready.then(flow);
     }

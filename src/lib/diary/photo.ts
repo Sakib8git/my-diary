@@ -2,7 +2,10 @@ import { newId } from "./util";
 import type { ImageElement } from "./types";
 import { PAGE_W } from "./constants";
 
-const LONGEST = 1600;
+/** Sharp at the largest size a photo is shown. */
+const LONGEST = 1280;
+/** Photos live in the database, where one record may hold 1 MiB. */
+const MAX_BYTES = 700_000;
 
 /** Shrinks a photo to a sensible size, which also strips location data from it. */
 export async function preparePhoto(file: File): Promise<{ blob: Blob; ratio: number }> {
@@ -12,15 +15,27 @@ export async function preparePhoto(file: File): Promise<{ blob: Blob; ratio: num
   } catch {
     throw new Error("That file isn’t a picture this browser can open.");
   }
-  const k = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * k));
-  canvas.height = Math.max(1, Math.round(bitmap.height * k));
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const ratio = bitmap.height / bitmap.width;
+  const encode = async (longest: number, quality: number) => {
+    const k = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * k));
+    canvas.height = Math.max(1, Math.round(bitmap.height * k));
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fffdf8";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const as = (type: string) => new Promise<Blob | null>((r) => canvas.toBlob(r, type, quality));
+    const webp = await as("image/webp");
+    // Safari answers a request for WebP with a very large PNG.
+    return webp?.type === "image/webp" ? webp : as("image/jpeg");
+  };
+  let blob = await encode(LONGEST, 0.82);
+  for (let step = 1; blob && blob.size > MAX_BYTES && step <= 4; step++) {
+    blob = await encode(LONGEST * 0.8 ** step, 0.76);
+  }
   bitmap.close();
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.86));
-  if (!blob) throw new Error("That picture could not be prepared.");
+  if (!blob || blob.size > MAX_BYTES) throw new Error("That picture could not be prepared.");
   return { blob, ratio };
 }
 

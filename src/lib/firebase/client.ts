@@ -5,31 +5,18 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
-import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import { firebaseApp } from "./app";
 import { emulated } from "./config";
 
-export interface FirebaseData {
-  db: Firestore;
-  storage: FirebaseStorage;
-}
+let db: Firestore | null = null;
 
-let services: FirebaseData | null = null;
-
-/** The database and file storage. Loaded with the diary, never on the sign-in page. */
-export function firebase(): FirebaseData {
-  if (services) return services;
-  const app = firebaseApp();
+/** The database. Loaded with the diary, never on the sign-in page. */
+export function database(): Firestore {
+  if (db) return db;
   // The on-disk cache keeps the diary readable and writable without a connection.
-  const db = initializeFirestore(app, {
+  db = initializeFirestore(firebaseApp(), {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
-  const storage = getStorage(app);
-  storage.maxUploadRetryTime = 20_000;
-  if (emulated) {
-    connectFirestoreEmulator(db, "127.0.0.1", 8080);
-    connectStorageEmulator(storage, "127.0.0.1", 9199);
-  }
-  services = { db, storage };
-  return services;
+  if (emulated) connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  return db;
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useMotionValueEvent, type MotionValue } from "framer-motion";
-import { memo, useCallback, useLayoutEffect, useRef } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { PAGE_H, PAGE_W } from "@/lib/diary/constants";
 import { useDiary } from "@/store/diary";
-import { leafPose, shade, STRIPS, STRIP_W } from "./geometry";
+import { leafPose, shade, STRIPS, STRIPS_SMALL } from "./geometry";
 import { StaticFace } from "./PageFace";
 import { Paper } from "./Paper";
 
@@ -31,19 +31,21 @@ const BlankBack = () => {
  * styles directly, so React does no work while the page is turning.
  */
 export const TurnLeaf = memo(function TurnLeaf({ progress, front, back, scale }: Props) {
+  const [count] = useState(() => (matchMedia("(pointer: coarse)").matches ? STRIPS_SMALL : STRIPS));
+  const stripW = PAGE_W / count;
   const strips = useRef<(HTMLDivElement | null)[]>([]);
   const rightShadow = useRef<HTMLDivElement>(null);
   const leftShadow = useRef<HTMLDivElement>(null);
 
   const pose = useCallback((p: number) => {
-    const poses = leafPose(p);
+    const poses = leafPose(p, count);
     poses.forEach(({ x, z, angle }, i) => {
       const el = strips.current[i];
       if (!el) return;
       el.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(-angle).toFixed(4)}rad)`;
       // Each strip blends from its own shade into its neighbour's, which hides the seams.
       const before = i > 0 ? (poses[i - 1].angle + angle) / 2 : angle;
-      const after = i < STRIPS - 1 ? (poses[i + 1].angle + angle) / 2 : angle;
+      const after = i < count - 1 ? (poses[i + 1].angle + angle) / 2 : angle;
       for (const face of ["front", "back"] as const) {
         const a = shade(before, face);
         const b = shade(after, face);
@@ -53,8 +55,8 @@ export const TurnLeaf = memo(function TurnLeaf({ progress, front, back, scale }:
         el.style.setProperty(`--${face}-light-b`, b.light.toFixed(3));
       }
     });
-    const tip = poses[STRIPS - 1];
-    const reach = tip.x + Math.cos(tip.angle) * STRIP_W;
+    const tip = poses[count - 1];
+    const reach = tip.x + Math.cos(tip.angle) * stripW;
     const height = Math.max(...poses.map((s) => s.z)) / PAGE_W;
     // The shadow spreads past the sheet and softens as the sheet rises.
     const right = Math.max(0, reach) + 26 + height * 190;
@@ -68,7 +70,7 @@ export const TurnLeaf = memo(function TurnLeaf({ progress, front, back, scale }:
       leftShadow.current.style.transform = `scaleX(${Math.min(1, left / PAGE_W).toFixed(3)})`;
       leftShadow.current.style.opacity = (fade * (0.25 + p * 0.75)).toFixed(3);
     }
-  }, []);
+  }, [count, stripW]);
 
   useLayoutEffect(() => pose(progress.get()), [pose, progress]);
   useMotionValueEvent(progress, "change", pose);
@@ -78,12 +80,12 @@ export const TurnLeaf = memo(function TurnLeaf({ progress, front, back, scale }:
       <div ref={rightShadow} className="leaf-shadow right" />
       {back !== null && <div ref={leftShadow} className="leaf-shadow left" />}
       <div className="leaf">
-        {Array.from({ length: STRIPS }, (_, i) => {
+        {Array.from({ length: count }, (_, i) => {
           // Neighbours overlap by a pixel so no hairline shows between them.
-          const width = STRIP_W + (i < STRIPS - 1 ? 1 : 0);
-          const frontFrom = i * STRIP_W;
+          const width = stripW + (i < count - 1 ? 1 : 0);
+          const frontFrom = i * stripW;
           const backFrom = PAGE_W - frontFrom - width;
-          const edge = i === STRIPS - 1 ? " leaf-edge" : "";
+          const edge = i === count - 1 ? " leaf-edge" : "";
           return (
             <div
               key={i}

@@ -1,8 +1,10 @@
 import {
+  Bytes,
   collection,
   doc,
   getDoc,
   getDocFromCache,
+  getDocs,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -10,23 +12,23 @@ import {
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
-import { deleteObject, getDownloadURL, listAll, ref, uploadBytes } from "firebase/storage";
 import type { DiaryBackend } from "../backend/types";
 import { decodePage, encodePage } from "../diary/codec";
 import type { EntryMeta } from "../diary/types";
 import { newId } from "../diary/util";
-import { firebase } from "./client";
+import { database } from "./client";
 
 /*
  * users/{uid}                                       profile + preferences
  * users/{uid}/diaryEntries/{entryId}                date, title, plain text, timestamps
- * users/{uid}/diaryEntries/{entryId}/content/page   text formatting, photos, ink
+ * users/{uid}/diaryEntries/{entryId}/content/page   text formatting, photo positions, ink
+ * users/{uid}/diaryEntries/{entryId}/images/{id}    one small photo each (under 1 MiB)
  */
-const userRef = (uid: string) => doc(firebase().db, "users", uid);
-const entriesRef = (uid: string) => collection(firebase().db, "users", uid, "diaryEntries");
+const userRef = (uid: string) => doc(database(), "users", uid);
+const entriesRef = (uid: string) => collection(database(), "users", uid, "diaryEntries");
 const entryRef = (uid: string, id: string) => doc(entriesRef(uid), id);
 const pageRef = (uid: string, id: string) => doc(entryRef(uid, id), "content", "page");
-const imageDir = (uid: string, entryId: string) => `users/${uid}/diaryImages/${entryId}`;
+const imagesRef = (uid: string, entryId: string) => collection(entryRef(uid, entryId), "images");
 
 const millis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : 0);
 
@@ -113,7 +115,7 @@ export function createFirebaseBackend(): DiaryBackend {
 
     savePage(meta, content) {
       const { id, userId, createdAt, updatedAt, ...rest } = meta;
-      const batch = writeBatch(firebase().db);
+      const batch = writeBatch(database());
       batch.set(entryRef(userId, id), {
         ...rest,
         userId,
@@ -125,31 +127,43 @@ export function createFirebaseBackend(): DiaryBackend {
     },
 
     async deleteEntry(uid, id) {
-      const batch = writeBatch(firebase().db);
+      const images = await getDocs(imagesRef(uid, id)).catch(() => null);
+      const batch = writeBatch(database());
+      images?.forEach((image) => batch.delete(image.ref));
       batch.delete(pageRef(uid, id));
       batch.delete(entryRef(uid, id));
       await batch.commit();
-      try {
-        const { items } = await listAll(ref(firebase().storage, imageDir(uid, id)));
-        await Promise.all(items.map(deleteObject));
-      } catch (e) {
-        console.warn("The entry was deleted, but its photos could not be removed", e);
-      }
     },
 
     async uploadImage(uid, entryId, image) {
-      const path = `${imageDir(uid, entryId)}/${newId()}`;
-      await uploadBytes(ref(firebase().storage, path), image, {
-        contentType: image.type,
-        cacheControl: "private, max-age=31536000",
+      const id = newId();
+      const data = Bytes.fromUint8Array(new Uint8Array(await image.arrayBuffer()));
+      const path = `${entryId}/${id}`;
+      const stored = setDoc(doc(imagesRef(uid, entryId), id), {
+        userId: uid,
+        type: image.type,
+        data,
       });
+      urls.set(path, Promise.resolve(URL.createObjectURL(image)));
+      // Firestore keeps the photo on this device and sends it when it can, so a slow or missing
+      // connection should not hold up the page. A refusal by the server still counts as failure.
+      await Promise.race([stored, new Promise((r) => setTimeout(r, navigator.onLine ? 8000 : 0))]);
+      stored.catch((e) => console.error("A photo could not be stored", e));
       return path;
     },
 
-    imageUrl(_uid, path) {
+    imageUrl(uid, path) {
       let url = urls.get(path);
       if (!url) {
-        url = getDownloadURL(ref(firebase().storage, path));
+        const [entryId, id] = path.split("/");
+        const at = doc(imagesRef(uid, entryId), id);
+        url = getDocFromCache(at)
+          .catch(() => getDoc(at))
+          .then((snap) => {
+            if (!snap.exists()) throw new Error("Photo not found");
+            const { data, type } = snap.data() as { data: Bytes; type: string };
+            return URL.createObjectURL(new Blob([data.toUint8Array() as BlobPart], { type }));
+          });
         url.catch(() => urls.delete(path));
         urls.set(path, url);
       }

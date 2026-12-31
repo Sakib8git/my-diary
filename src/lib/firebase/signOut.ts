@@ -1,11 +1,11 @@
 import { signOut } from "firebase/auth";
 import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from "firebase/firestore";
 import { firebaseAuth } from "./auth";
-import { firebase } from "./client";
+import { database } from "./client";
 
 /** Signs out and removes the diary's offline copy, unless some of it has yet to be uploaded. */
 export async function signOutAndClear() {
-  const { db } = firebase();
+  const db = database();
   const synced = await Promise.race([
     waitForPendingWrites(db).then(() => true),
     new Promise<false>((r) => setTimeout(() => r(false), 3000)),

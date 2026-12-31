@@ -423,11 +423,7 @@ export function Toolbar({ visible }: { visible: string[] }) {
       const { blob, ratio } = await preparePhoto(file);
       const path = await backend.uploadImage(profile.uid, activeId, blob).catch((e) => {
         console.error("Upload failed", e);
-        throw new Error(
-          navigator.onLine
-            ? "The photo could not be uploaded. Check that Firebase Storage is switched on and its rules are deployed."
-            : "You’re offline. Photos can be added once you’re connected.",
-        );
+        throw new Error("The photo could not be saved. Please try again.");
       });
       const element = photoElement(path, ratio);
       editPage(activeId, (c) => ({ ...c, elements: [...c.elements, element] }));

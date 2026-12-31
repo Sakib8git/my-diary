@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leafPose, STRIP_W, STRIPS } from "@/components/book/geometry";
+import { leafPose, STRIPS, STRIPS_SMALL } from "@/components/book/geometry";
 import { decodePage, encodePage } from "@/lib/diary/codec";
 import { highlightStyle } from "@/lib/diary/highlight";
 import type { EntryMeta, Stroke } from "@/lib/diary/types";
@@ -59,11 +59,11 @@ describe("turning leaf", () => {
     expect(leafPose(0).every((s) => s.angle === 0 && s.z === 0)).toBe(true);
     const end = leafPose(1);
     expect(end.every((s) => Math.abs(s.angle - Math.PI) < 1e-9)).toBe(true);
-    expect(end[STRIPS - 1].x).toBeCloseTo(-(STRIPS - 1) * STRIP_W);
+    expect(end[STRIPS - 1].x).toBeCloseTo(-(STRIPS - 1) * (560 / STRIPS));
   });
   it("never dips below the pages and always leads with the free edge", () => {
-    for (let p = 0; p <= 1; p += 0.02) {
-      const pose = leafPose(p);
+    for (let p = 0; p <= 1; p += 0.02) for (const strips of [STRIPS, STRIPS_SMALL]) {
+      const pose = leafPose(p, strips);
       pose.forEach((s, i) => {
         expect(s.z).toBeGreaterThanOrEqual(-1e-9);
         if (i) expect(s.angle).toBeGreaterThanOrEqual(pose[i - 1].angle - 1e-9);

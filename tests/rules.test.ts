@@ -6,8 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp } from "firebase/firestore";
-import { getBytes, ref, uploadBytes } from "firebase/storage";
+import { Bytes, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 let env: RulesTestEnvironment;
@@ -26,11 +25,17 @@ const entry = (userId: string, extra = {}) => ({
 });
 const page = (userId: string) => ({ userId, elements: "[]", drawing: "", rev: "r1" });
 
+const photo = (userId: string, extra = {}) => ({
+  userId,
+  type: "image/webp",
+  data: Bytes.fromUint8Array(new Uint8Array([1])),
+  ...extra,
+});
+
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-diary",
     firestore: { rules: readFileSync("firestore.rules", "utf8") },
-    storage: { rules: readFileSync("storage.rules", "utf8") },
   });
 });
 afterAll(() => env?.cleanup());
@@ -78,19 +83,20 @@ for (const [who, uid] of [["another user", "mallory"], ["a visitor", null]] as c
       await assertFails(deleteDoc(doc(db, "users/alice/diaryEntries/e1")));
     });
     it("cannot reach the photos", async () => {
-      const storage = context().storage();
-      const at = ref(storage, "users/alice/diaryImages/e1/p1");
-      await assertFails(getBytes(at));
-      await assertFails(uploadBytes(at, new Uint8Array([1]), { contentType: "image/webp" }));
+      const at = doc(context().firestore(), "users/alice/diaryEntries/e1/images/p1");
+      await assertFails(getDoc(at));
+      await assertFails(setDoc(at, photo("alice")));
     });
   });
 }
 
 describe("photos", () => {
-  it("accepts the owner's pictures and nothing else", async () => {
-    const storage = env.authenticatedContext("alice").storage();
-    const at = (n: string) => ref(storage, `users/alice/diaryImages/e1/${n}`);
-    await assertSucceeds(uploadBytes(at("ok"), new Uint8Array([1]), { contentType: "image/webp" }));
-    await assertFails(uploadBytes(at("bad"), new Uint8Array([1]), { contentType: "text/html" }));
+  it("accepts the owner's small pictures and nothing else", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    const at = (id: string) => doc(db, `users/alice/diaryEntries/e1/images/${id}`);
+    await assertSucceeds(setDoc(at("ok"), photo("alice")));
+    await assertFails(setDoc(at("html"), photo("alice", { type: "text/html" })));
+    await assertFails(setDoc(at("other"), photo("mallory")));
+    await assertFails(setDoc(at("big"), photo("alice", { data: Bytes.fromUint8Array(new Uint8Array(950_000)) })));
   });
 });

@@ -22,18 +22,21 @@ export const BODY_W = PAGE_W - MARGIN_X * 2;
 /** ascent/descent are in em and let us sit every font's baseline on the ruled line. */
 export const FONTS: Record<
   FontId,
-  { label: string; css: string; ascent: number; descent: number }
+  { label: string; css: string; bangla: string; ascent: number; descent: number }
 > = {
-  caveat: { label: "Caveat", css: "var(--font-caveat)", ascent: 0.96, descent: 0.3 },
-  dancing: { label: "Dancing Script", css: "var(--font-dancing)", ascent: 0.92, descent: 0.28 },
-  kalam: { label: "Kalam", css: "var(--font-kalam)", ascent: 1.06, descent: 0.53 },
-  patrick: { label: "Patrick Hand", css: "var(--font-patrick)", ascent: 1.04, descent: 0.31 },
-  indie: { label: "Indie Flower", css: "var(--font-indie)", ascent: 0.97, descent: 0.49 },
-  shadows: { label: "Shadows Into Light", css: "var(--font-shadows)", ascent: 1.17, descent: 0.43 },
-  homemade: { label: "Homemade Apple", css: "var(--font-homemade)", ascent: 1.3, descent: 0.85 },
+  caveat: { label: "Caveat", css: "var(--font-caveat)", bangla: "var(--font-bn-ani)", ascent: 0.96, descent: 0.3 },
+  dancing: { label: "Dancing Script", css: "var(--font-dancing)", bangla: "var(--font-bn-ani)", ascent: 0.92, descent: 0.28 },
+  kalam: { label: "Kalam", css: "var(--font-kalam)", bangla: "var(--font-bn-atma)", ascent: 1.06, descent: 0.53 },
+  patrick: { label: "Patrick Hand", css: "var(--font-patrick)", bangla: "var(--font-bn-atma)", ascent: 1.04, descent: 0.31 },
+  indie: { label: "Indie Flower", css: "var(--font-indie)", bangla: "var(--font-bn-atma)", ascent: 0.97, descent: 0.49 },
+  shadows: { label: "Shadows Into Light", css: "var(--font-shadows)", bangla: "var(--font-bn-ani)", ascent: 1.17, descent: 0.43 },
+  homemade: { label: "Homemade Apple", css: "var(--font-homemade)", bangla: "var(--font-bn-ani)", ascent: 1.3, descent: 0.85 },
 };
 export const FONT_IDS = Object.keys(FONTS) as FontId[];
-export const fontCss = (id: FontId) => `${(FONTS[id] ?? FONTS.caveat).css}, cursive`;
+export const fontCss = (id: FontId) => {
+  const font = FONTS[id] ?? FONTS.caveat;
+  return `${font.css}, ${font.bangla}, cursive`;
+};
 
 export const INKS = [
   { label: "Black", value: "#23201d" },
