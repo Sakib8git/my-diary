@@ -1,0 +1,8 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "diaryEntries", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "content", "fieldPath": "elements", "indexes": [] },
+    { "collectionGroup": "content", "fieldPath": "drawing", "indexes": [] }
+  ]
+}

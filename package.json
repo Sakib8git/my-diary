@@ -1,0 +1,45 @@
+{
+  "name": "personal-diary",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "textures": "node scripts/make-textures.mjs",
+    "test": "vitest run tests/diary.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:rules": "npx firebase-tools@latest emulators:exec --only firestore,storage --project demo-diary \"vitest run tests/rules.test.ts\"",
+    "emulators": "npx firebase-tools@latest emulators:start --project demo-diary",
+    "deploy:rules": "npx firebase-tools@latest deploy --only firestore,storage"
+  },
+  "dependencies": {
+    "@tiptap/extension-text-align": "^3.35.3",
+    "@tiptap/extension-text-style": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "firebase": "^13.5.1",
+    "framer-motion": "^15.0.4",
+    "idb-keyval": "^6.3.0",
+    "next": "16.5.3",
+    "perfect-freehand": "^1.2.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "sharp": "^0.35.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,286 @@
+"use client";
+
+import { animate, motion, useMotionValue, useReducedMotion, type AnimationPlaybackControls } from "framer-motion";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { COVERS, PAGE_H, PAGE_W } from "@/lib/diary/constants";
+import { goToPage, loadPage, useDiary } from "@/store/diary";
+import { useUi } from "@/store/ui";
+import { BOARD, COVER_H, COVER_W, CoverFace } from "./Cover";
+import { LiveFace, StaticFace } from "./PageFace";
+import { Ribbon } from "./Ribbon";
+import { TurnLeaf } from "./TurnLeaf";
+
+const EASE = [0.42, 0.02, 0.24, 1] as const;
+
+interface Turn {
+  from: number;
+  to: number;
+  dragged: boolean;
+}
+
+/** An opening is what lies flat at once: two facing pages, or one in the single view. */
+const pagesOf = (opening: number, double: boolean) =>
+  double ? [opening * 2, opening * 2 + 1] : [opening];
+const openingOf = (page: number, double: boolean) =>
+  double ? Math.floor(page / 2) : Math.max(1, page);
+
+interface Props {
+  scale: number;
+  double: boolean;
+  phase: "closed" | "open";
+  onOpen: () => void;
+}
+
+export function Book({ scale, double, phase, onOpen }: Props) {
+  const page = useDiary((s) => s.page);
+  const count = useDiary((s) => s.entries.length);
+  const entries = useDiary((s) => s.entries);
+  const prefs = useDiary((s) => s.prefs);
+  const name = useDiary((s) => (s.backend?.kind === "local" ? undefined : s.profile?.displayName));
+  const awaitingFocus = useUi((s) => s.focus !== null);
+  const still = useReducedMotion();
+
+  const target = openingOf(page, double);
+  const last = openingOf(count + 1, double);
+  const [shown, setShown] = useState(target);
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const [turns, setTurns] = useState(0);
+  const [settled, setSettled] = useState(phase);
+  const progress = useMotionValue(0);
+  const playing = useRef<AnimationPlaybackControls | null>(null);
+  const drag = useRef<{ id: number; x: number; moved: boolean; dir: 1 | -1 } | null>(null);
+
+  const open = phase === "open" && settled === "open";
+  // A page requested by a button, a key, the ribbon or the contents list.
+  if (open && !turn && target !== shown) setTurn({ from: shown, to: target, dragged: false });
+  // While the covers are closed the book can fall open anywhere.
+  if (settled === "closed" && target !== shown) setShown(target);
+
+  const finish = useCallback((to: number) => {
+    playing.current = null;
+    setShown(to);
+    setTurn(null);
+    setTurns((n) => n + 1);
+  }, []);
+
+  const quick = awaitingFocus && Math.abs(target - shown) <= 1;
+  const duration = still ? 0.01 : quick ? 0.75 : 1.15;
+
+  useLayoutEffect(() => {
+    if (!turn || turn.dragged) return;
+    const forward = turn.to > turn.from;
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused?.closest(".page-face")) focused.blur();
+    progress.set(forward ? 0 : 1);
+    playing.current = animate(progress, forward ? 1 : 0, {
+      duration,
+      ease: EASE,
+      onComplete: () => finish(turn.to),
+    });
+    return () => playing.current?.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the pace is fixed once a page starts turning
+  }, [turn, progress, finish]);
+
+  // Hurry along if another turn has been asked for meanwhile.
+  useEffect(() => {
+    if (turn && !turn.dragged && target !== turn.to && playing.current) playing.current.speed = 2.6;
+  }, [turn, target]);
+
+  // Keep the neighbouring pages at hand so a turning leaf always has something on it.
+  useEffect(() => {
+    const [first] = pagesOf(target, double);
+    for (let n = first - 3; n <= first + 5; n++) {
+      const entry = entries[n - 1];
+      if (entry) void loadPage(entry.id);
+    }
+  }, [target, double, entries]);
+
+  const turnBy = useCallback(
+    (dir: 1 | -1) => {
+      const now = openingOf(useDiary.getState().page, double);
+      const next = Math.min(last, Math.max(double ? 0 : 1, now + dir));
+      if (next !== now) goToPage(double ? next * 2 + (next === 0 ? 0 : 1) : next);
+    },
+    [double, last],
+  );
+
+  /* Dragging a page by its corner. */
+  const span = (double ? 2 : 1.4) * PAGE_W * scale;
+  const cornerDown = (e: PointerEvent<HTMLButtonElement>, dir: 1 | -1) => {
+    if (turn || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, x: e.clientX, moved: false, dir };
+  };
+  const cornerMove = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const moved = (d.x - e.clientX) * d.dir;
+    if (!d.moved) {
+      if (moved < 6) return;
+      d.moved = true;
+      (document.activeElement as HTMLElement | null)?.blur();
+      progress.set(d.dir === 1 ? 0 : 1);
+      setTurn({ from: shown, to: shown + d.dir, dragged: true });
+    }
+    const p = Math.min(0.98, Math.max(0.02, moved / span));
+    progress.set(d.dir === 1 ? p : 1 - p);
+  };
+  const cornerUp = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.moved) return turnBy(d.dir);
+    const done = d.dir === 1 ? progress.get() : 1 - progress.get();
+    const speed = -progress.getVelocity() * -d.dir;
+    const complete = e.type !== "pointercancel" && (done > 0.4 || speed > 0.7);
+    const to = shown + d.dir;
+    const end = (d.dir === 1) === complete ? 1 : 0;
+    playing.current = animate(progress, end, {
+      duration: 0.25 + 0.6 * Math.abs(end - progress.get()),
+      ease: "easeOut",
+      onComplete: () => {
+        if (complete) goToPage(double ? to * 2 + (to === 0 ? 0 : 1) : to);
+        finish(complete ? to : shown);
+      },
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target instanceof HTMLElement ? e.target : document.body;
+      if (t.isContentEditable || t.closest("input, textarea, select, [role=dialog], [role=radiogroup]")) return;
+      if (e.key === "ArrowRight" || e.key === "PageDown") turnBy(1);
+      else if (e.key === "ArrowLeft" || e.key === "PageUp") turnBy(-1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, turnBy]);
+
+  /* What lies flat, and what is on the leaf in the air. */
+  const lower = turn ? Math.min(turn.from, turn.to) : shown;
+  const upper = turn ? Math.max(turn.from, turn.to) : shown;
+  const leftPage = lower * 2;
+  const rightPage = double ? upper * 2 + 1 : upper;
+  const leafFront = double ? lower * 2 + 1 : lower;
+  const leafBack = double ? upper * 2 : null;
+  const live = open && !turn;
+  const Face = live ? LiveFace : StaticFace;
+
+  const progressThrough = last > 0 ? Math.min(1, (turn ? turn.to : shown) / (last + 1)) : 0;
+  const leather = { backgroundColor: COVERS[prefs.cover].base };
+  const spineX = double ? COVER_W : BOARD;
+  const fullW = double ? COVER_W * 2 : COVER_W + BOARD;
+  const closed = phase === "closed";
+  const canPrev = open && shown > (double ? 0 : 1);
+  const canNext = open && shown < last;
+  const visible = pagesOf(turn ? turn.to : shown, double);
+
+  const leftHalf = (interactive: boolean) => {
+    const F = interactive ? Face : StaticFace;
+    return (
+      <>
+        <div className="board leather" style={{ ...leather, left: 0, width: COVER_W, borderRadius: "11px 3px 3px 11px" }} />
+        {leftPage > 0 && (
+          <div className="page-stack left" style={{ width: 2 + progressThrough * 9, left: BOARD - (2 + progressThrough * 9) + 1 }} />
+        )}
+        <div className="page-slot" style={{ left: BOARD, top: BOARD }}>
+          <F page={leftPage} side="left" scale={scale} />
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <div className="book-scene" style={{ width: fullW * scale, height: COVER_H * scale }}>
+      <div style={{ width: fullW, height: COVER_H, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
+        <motion.div
+          className="book"
+          style={{ width: fullW, height: COVER_H }}
+          initial={false}
+          animate={{ x: closed && double ? -COVER_W / 2 : 0 }}
+          transition={{ duration: still ? 0 : 1.35, ease: [0.5, 0, 0.2, 1] }}
+        >
+          <motion.div
+            className="book-shadow"
+            initial={false}
+            animate={{ left: closed && double ? COVER_W : 0 }}
+            transition={{ duration: still ? 0 : 1.35, ease: [0.5, 0, 0.2, 1] }}
+          />
+
+          <div
+            className="board leather"
+            style={{ ...leather, left: double ? COVER_W : 0, right: 0, borderRadius: double ? "3px 11px 11px 3px" : "7px 11px 11px 7px" }}
+          />
+          <div className="page-stack right" style={{ width: 2 + (1 - progressThrough) * 9, left: spineX + PAGE_W - 1 }} />
+          <div className="page-slot" style={{ left: spineX, top: BOARD }}>
+            <Face page={rightPage} side="right" scale={scale} />
+          </div>
+          {double && settled === "open" && phase === "open" && leftHalf(true)}
+
+          <div className="absolute" style={{ left: 0, top: BOARD, width: 0, height: 0, zIndex: 20 }}>
+            <Ribbon x={double ? spineX : BOARD + 22} visible={visible} turnKey={turns} closed={closed && double} />
+          </div>
+
+          {turn && (
+            <div className="absolute" style={{ left: spineX, top: BOARD, zIndex: 30 }}>
+              <TurnLeaf key={`${lower}-${upper}`} progress={progress} front={leafFront} back={leafBack} scale={scale} />
+            </div>
+          )}
+
+          {!(settled === "open" && phase === "open") && (
+            <div className="cover-stage" style={{ left: double ? COVER_W : 0 }}>
+              <motion.div
+                className="cover-leaf"
+                initial={{ rotateY: settled === "open" ? -180 : 0 }}
+                animate={{ rotateY: closed ? 0 : -180 }}
+                transition={{ duration: still ? 0 : 1.35, ease: [0.5, 0, 0.2, 1] }}
+                onAnimationComplete={() => setSettled(phase)}
+              >
+                <div className="cover-side" style={{ width: double ? COVER_W : COVER_W + BOARD }}>
+                  <CoverFace title={prefs.title} color={prefs.cover} name={name} />
+                </div>
+                <div className="cover-side cover-back" style={{ width: COVER_W }}>
+                  {double ? leftHalf(false) : <div className="board leather" style={{ ...leather, inset: 0 }} />}
+                </div>
+              </motion.div>
+              {closed && settled === "closed" && (
+                <button type="button" className="cover-open" onClick={onOpen} aria-label={`Open ${prefs.title}`} />
+              )}
+            </div>
+          )}
+
+          {canPrev && (
+            <button
+              type="button"
+              className="corner left"
+              style={{ left: BOARD, top: BOARD + PAGE_H - 62 }}
+              aria-label="Previous page"
+              onPointerDown={(e) => cornerDown(e, -1)}
+              onPointerMove={cornerMove}
+              onPointerUp={cornerUp}
+              onPointerCancel={cornerUp}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && turnBy(-1)}
+            />
+          )}
+          {canNext && (
+            <button
+              type="button"
+              className="corner right"
+              style={{ left: spineX + PAGE_W - 62, top: BOARD + PAGE_H - 62 }}
+              aria-label="Next page"
+              onPointerDown={(e) => cornerDown(e, 1)}
+              onPointerMove={cornerMove}
+              onPointerUp={cornerUp}
+              onPointerCancel={cornerUp}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && turnBy(1)}
+            />
+          )}
+        </motion.div>
+      </div>
+    </div>
+  );
+}
