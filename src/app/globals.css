@@ -100,7 +100,6 @@ button:disabled {
 }
 .book-shadow {
   position: absolute;
-  right: 0;
   top: 0;
   bottom: 0;
   border-radius: 12px;
@@ -108,6 +107,9 @@ button:disabled {
     0 3px 5px rgb(0 0 0 / 0.5),
     0 14px 22px rgb(0 0 0 / 0.42),
     10px 40px 70px rgb(0 0 0 / 0.55);
+}
+.book-shadow.under-cover {
+  transform-origin: 100% 50%;
 }
 
 .leather {
@@ -562,6 +564,15 @@ button:disabled {
   height: 62px;
   touch-action: none;
   cursor: grab;
+}
+/* The same curl upside down, and smaller so that it stays clear of the date. */
+.corner.top {
+  width: 48px;
+  height: 48px;
+  transform: scaleY(-1);
+}
+.book:has(.leaf) .corner::before {
+  display: none;
 }
 .corner:active {
   cursor: grabbing;
@@ -1713,6 +1724,12 @@ button:disabled {
 /* ------------------------------------------------------------ smaller screens */
 
 @media (max-width: 860px), (max-height: 560px) {
+  /* A moving parent would carry the fixed helper buttons along with it. */
+  .tool-slot,
+  .tool-slot.is-quiet {
+    transform: none;
+    transition: opacity 0.4s;
+  }
   /* Within reach of a thumb, in the space below the book. */
   .helpers {
     position: fixed;

@@ -1,8 +1,8 @@
 "use client";
 
-import { animate, motion, useMotionValue, useReducedMotion, type AnimationPlaybackControls } from "framer-motion";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { COVERS, PAGE_H, PAGE_W } from "@/lib/diary/constants";
+import { COVERS, PAGE_W } from "@/lib/diary/constants";
 import { goToPage, loadPage, useDiary } from "@/store/diary";
 import { useUi } from "@/store/ui";
 import { BOARD, COVER_H, COVER_W, CoverFace } from "./Cover";
@@ -31,6 +31,38 @@ interface Props {
   onOpen: () => void;
 }
 
+/** The outer corners of a page, top and bottom. Click to turn it, or take hold and drag. */
+function Corners({
+  dir,
+  inset,
+  onGrab,
+  onTurn,
+}: {
+  dir: 1 | -1;
+  /** Distance from the outer edge of the book to the edge of the page. */
+  inset: number;
+  onGrab: (e: PointerEvent<HTMLButtonElement>, dir: 1 | -1) => void;
+  onTurn: (dir: 1 | -1) => void;
+}) {
+  const side = dir === 1 ? "right" : "left";
+  const name = dir === 1 ? "Next page" : "Previous page";
+  return (["top", "bottom"] as const).map((edge) => (
+    <button
+      key={edge}
+      type="button"
+      className={`corner ${side} ${edge}`}
+      style={{ [side]: inset, [edge]: BOARD }}
+      title={`${name}: click or drag`}
+      aria-label={name}
+      // The same action twice would only slow keyboard and screen reader users down.
+      aria-hidden={edge === "top"}
+      tabIndex={edge === "top" ? -1 : undefined}
+      onPointerDown={(e) => onGrab(e, dir)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onTurn(dir)}
+    />
+  ));
+}
+
 export function Book({ scale, double, phase, onOpen }: Props) {
   const page = useDiary((s) => s.page);
   const count = useDiary((s) => s.entries.length);
@@ -47,6 +79,9 @@ export function Book({ scale, double, phase, onOpen }: Props) {
   const [turns, setTurns] = useState(0);
   const [settled, setSettled] = useState(phase);
   const progress = useMotionValue(0);
+  const coverAngle = useMotionValue(phase === "open" ? -180 : 0);
+  /** How far the cover lies over the desk on the left: nothing until it is past upright. */
+  const coverReach = useTransform(coverAngle, (a) => Math.max(0, -Math.cos((a * Math.PI) / 180)));
   const playing = useRef<AnimationPlaybackControls | null>(null);
   const drag = useRef<{ id: number; x: number; moved: boolean; dir: 1 | -1 } | null>(null);
   const touch = useRef<{ id: number; x: number; y: number; at: number } | null>(null);
@@ -90,6 +125,15 @@ export function Book({ scale, double, phase, onOpen }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pace is fixed once a page starts turning
   }, [turn, progress, finish]);
+
+  useEffect(() => {
+    const swing = animate(coverAngle, phase === "open" ? -180 : 0, {
+      duration: still ? 0 : 1.35,
+      ease: [0.5, 0, 0.2, 1],
+      onComplete: () => setSettled(phase),
+    });
+    return () => swing.stop();
+  }, [phase, still, coverAngle]);
 
   // Hurry along if another turn has been asked for meanwhile.
   useEffect(() => {
@@ -260,12 +304,10 @@ export function Book({ scale, double, phase, onOpen }: Props) {
           animate={{ x: closed && double ? -COVER_W / 2 : 0 }}
           transition={{ duration: still ? 0 : 1.35, ease: [0.5, 0, 0.2, 1] }}
         >
-          <motion.div
-            className="book-shadow"
-            initial={false}
-            animate={{ left: closed && double ? COVER_W : 0 }}
-            transition={{ duration: still ? 0 : 1.35, ease: [0.5, 0, 0.2, 1] }}
-          />
+          <div className="book-shadow" style={{ left: double ? COVER_W : 0, right: 0 }} />
+          {double && (
+            <motion.div className="book-shadow under-cover" style={{ right: COVER_W, left: 0, scaleX: coverReach }} />
+          )}
 
           <div
             className="board leather"
@@ -278,7 +320,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
           {double && settled === "open" && phase === "open" && leftHalf(true)}
 
           <div className="absolute" style={{ left: 0, top: BOARD, width: 0, height: 0, zIndex: 20 }}>
-            <Ribbon x={double ? spineX : BOARD + 22} visible={visible} turnKey={turns} closed={closed && double} />
+            <Ribbon x={double ? spineX : BOARD + 22} visible={visible} turnKey={turns} closed={double && !(settled === "open" && phase === "open")} />
           </div>
 
           {turn && (
@@ -289,13 +331,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
 
           {!(settled === "open" && phase === "open") && (
             <div className="cover-stage" style={{ left: double ? COVER_W : 0 }}>
-              <motion.div
-                className="cover-leaf"
-                initial={{ rotateY: settled === "open" ? -180 : 0 }}
-                animate={{ rotateY: closed ? 0 : -180 }}
-                transition={{ duration: still ? 0 : 1.35, ease: [0.5, 0, 0.2, 1] }}
-                onAnimationComplete={() => setSettled(phase)}
-              >
+              <motion.div className="cover-leaf" style={{ rotateY: coverAngle }}>
                 <div className="cover-side" style={{ width: double ? COVER_W : COVER_W + BOARD }}>
                   <CoverFace title={prefs.title} color={prefs.cover} name={name} />
                 </div>
@@ -309,25 +345,9 @@ export function Book({ scale, double, phase, onOpen }: Props) {
             </div>
           )}
 
-          {canPrev && (
-            <button
-              type="button"
-              className="corner left"
-              style={{ left: BOARD, top: BOARD + PAGE_H - 62 }}
-              aria-label="Previous page"
-              onPointerDown={(e) => cornerDown(e, -1)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && turnBy(-1)}
-            />
-          )}
+          {canPrev && <Corners dir={-1} inset={BOARD} onGrab={cornerDown} onTurn={turnBy} />}
           {canNext && (
-            <button
-              type="button"
-              className="corner right"
-              style={{ left: spineX + PAGE_W - 62, top: BOARD + PAGE_H - 62 }}
-              aria-label="Next page"
-              onPointerDown={(e) => cornerDown(e, 1)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && turnBy(1)}
-            />
+            <Corners dir={1} inset={fullW - spineX - PAGE_W} onGrab={cornerDown} onTurn={turnBy} />
           )}
         </motion.div>
       </div>
