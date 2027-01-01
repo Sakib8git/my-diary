@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leafPose, STRIPS, STRIPS_SMALL } from "@/components/book/geometry";
+import { appendParagraphs, appendWords } from "@/lib/diary/append";
 import { decodePage, encodePage } from "@/lib/diary/codec";
 import { highlightStyle } from "@/lib/diary/highlight";
 import type { EntryMeta, Stroke } from "@/lib/diary/types";
@@ -77,5 +78,17 @@ describe("highlighter", () => {
     const css = highlightStyle(`red'/><script>`, 9999);
     expect(decodeURIComponent(css.backgroundImage)).not.toContain("script");
     expect(css.backgroundSize).toBe("100% 100%");
+  });
+});
+
+describe("voice and AI text", () => {
+  it("adds spoken words to the line, with one space between", () => {
+    expect(docText(appendWords(doc("one"), " two "))).toBe("one two");
+    expect(docText(appendWords(doc("one "), "two"))).toBe("one two");
+    expect(docText(appendWords(doc(""), "আমি"))).toBe("আমি");
+  });
+  it("puts paragraphs below existing ones, and replaces a blank page", () => {
+    expect(docText(appendParagraphs(doc("one"), "two\n\nthree"))).toBe("one\ntwo\nthree");
+    expect(docText(appendParagraphs(doc(""), "two"))).toBe("two");
   });
 });

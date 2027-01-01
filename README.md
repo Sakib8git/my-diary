@@ -57,6 +57,17 @@ You can also paste `firestore.rules` into Firestore's **Rules** tab in the conso
 2. If Netlify's secret scanning stops the build over the Firebase API key, add that one value to `SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES`. The key is public by design.
 3. In Firebase, add the site's address under **Authentication > Settings > Authorised domains**, or Google sign-in will refuse to open.
 
+## Voice typing and the writing helper
+
+**Voice typing** uses the browser's own speech recognition, so it needs no key. It works in Chrome, Edge and Safari; most of them send the audio to their maker's speech service.
+
+**Write with AI** turns short notes into a diary entry in Bangla or English. It uses Groq's free plan:
+
+1. Create a key at https://console.groq.com/keys. To stop Groq keeping any logs, also turn on Zero Data Retention under https://console.groq.com/settings/data-controls.
+2. Add `GROQ_API_KEY` (the key) and `ASSIST_ALLOWED_EMAILS` (your Google address) to the site's environment variables, or to `.env.local` for local use, and deploy again.
+
+The key stays on the server (`src/app/api/assist`). Each request is checked against your Firebase sign-in, and only the note you typed is sent.
+
 ## Commands
 
 | Command | What it does |

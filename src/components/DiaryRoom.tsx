@@ -18,6 +18,8 @@ import {
   useDiary,
 } from "@/store/diary";
 import { useUi } from "@/store/ui";
+import { AssistPanel } from "./assist/AssistPanel";
+import { Helpers } from "./assist/Helpers";
 import { Book } from "./book/Book";
 import { BOARD, COVER_H, COVER_W } from "./book/Cover";
 import { toggleBookmark } from "./book/Ribbon";
@@ -184,6 +186,7 @@ export function DiaryRoom({ profile }: { profile: UserProfile }) {
 
       <div className={`tool-slot ${open ? "" : "is-quiet"}`} inert={!open}>
         {ready && <Toolbar visible={visible} />}
+        {ready && open && <Helpers entryId={activeEntry} />}
       </div>
 
       <main ref={ref} className={`stage ${size?.scrolls ? "scrolls" : ""}`}>
@@ -236,6 +239,7 @@ export function DiaryRoom({ profile }: { profile: UserProfile }) {
       <AnimatePresence>
         {panel === "entries" && <EntriesPanel key="entries" />}
         {panel === "settings" && <SettingsPanel key="settings" />}
+        {panel === "assist" && <AssistPanel key="assist" entryId={activeEntry} />}
       </AnimatePresence>
       <Overlays />
       <textarea id="keystroke-catcher" tabIndex={-1} aria-hidden className="keystroke-catcher" />

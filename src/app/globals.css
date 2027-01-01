@@ -1441,6 +1441,106 @@ button:disabled {
   border-top: 1px solid var(--card-line);
 }
 
+/* ------------------------------------------------------- voice and AI helpers */
+
+.helpers {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+}
+.helper {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 2px 4px rgb(0 0 0 / 0.35),
+    0 8px 20px rgb(0 0 0 / 0.3);
+  transition: background 0.2s;
+}
+.helper:hover {
+  background: #fffaf0;
+}
+.helper.is-live {
+  background: #a3262b;
+  color: #fff6e6;
+  animation: listening 1.6s ease-in-out infinite;
+}
+@keyframes listening {
+  50% {
+    opacity: 0.72;
+  }
+}
+.voice-card {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  z-index: 60;
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px 16px 12px;
+  border-radius: 11px;
+  background: #fbf5e8;
+  box-shadow: 0 12px 32px rgb(30 14 4 / 0.42);
+}
+.voice-heard {
+  min-height: 2.6em;
+  margin-bottom: 10px;
+  font-family: var(--font-caveat), var(--font-bn-ani), cursive;
+  font-size: 21px;
+  line-height: 1.3;
+  color: #1f3f8f;
+}
+.note-box {
+  position: relative;
+}
+.note-box textarea,
+.assist-result {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #c4ae86;
+  border-radius: 7px;
+  background: rgb(255 253 248 / 0.75);
+  outline: none;
+  resize: vertical;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.note-box textarea {
+  padding-bottom: 54px;
+}
+.note-box textarea:focus,
+.assist-result:focus {
+  border-color: #7a4a2a;
+}
+.note-box .helper {
+  position: absolute;
+  right: 8px;
+  bottom: 14px;
+  width: 40px;
+  height: 40px;
+}
+.field > label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.assist-error {
+  margin-top: 12px;
+  font-weight: 600;
+  color: #97232a;
+}
+.primary-button:disabled {
+  opacity: 0.5;
+}
+
 /* ------------------------------------------------------------------- notices */
 
 .toast-area {
@@ -1613,6 +1713,24 @@ button:disabled {
 /* ------------------------------------------------------------ smaller screens */
 
 @media (max-width: 860px), (max-height: 560px) {
+  /* Within reach of a thumb, in the space below the book. */
+  .helpers {
+    position: fixed;
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 30;
+    gap: 14px;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+  .helpers > .helper {
+    width: 50px;
+    height: 50px;
+  }
+  .voice-card {
+    right: 50%;
+    transform: translateX(50%) !important;
+  }
   /* The tools move above the page, where the on-screen keyboard cannot cover them. */
   .tool-slot {
     order: 0;

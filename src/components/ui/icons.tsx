@@ -47,3 +47,5 @@ export const AlignRightIcon = make(p("M4 6h16M10 10h10M4 14h16M10 18h10"), "Alig
 export const AlignJustifyIcon = make(p("M4 6h16M4 10h16M4 14h16M4 18h16"), "Justify");
 export const SpacingIcon = make(p("M11 6h9M11 12h9M11 18h9M5.5 5v14M3 7.500L5.5 5 8 7.500M3 16.500L5.5 19 8 16.5"), "Spacing");
 export const BookmarkIcon = make(p("M7 4h10v16l-5-4-5 4V4z"), "Bookmark");
+export const MicIcon = make(p("M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"), "Mic");
+export const SparkIcon = make(p("M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.800zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.800z"), "Spark");

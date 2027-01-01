@@ -29,7 +29,7 @@ interface UiState {
   editor: { instance: Editor; entryId: string; elementId: string } | null;
   selected: string | null;
   focus: FocusRequest | null;
-  panel: "entries" | "settings" | null;
+  panel: "entries" | "settings" | "assist" | null;
   toast: { id: number; text: string } | null;
   confirm: Confirm | null;
   set: (patch: Partial<UiState>) => void;
