@@ -1,5 +1,5 @@
 // Bakes the material textures once, so the browser never runs costly SVG filters.
-// Run with: npm run textures
+// Run with: npm run textures. The table is drawn separately by make-table.py.
 import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 
@@ -72,43 +72,4 @@ await sharp(mottle)
   .toBuffer()
   .then((b) => sharp(b).resize(840).webp({ quality: 50, effort: 6 }).toFile(out("paper.webp")));
 
-// Desk: long walnut grain, broken into planks.
-const W = 2000;
-const H = 1300;
-const plankH = H / 4;
-const planks = [];
-for (let i = 0; i < 4; i++) {
-  const grain = await sharp(
-    svg(
-      W,
-      Math.ceil(plankH),
-      `<filter id="f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.002 0.075" numOctaves="8" seed="${21 + i * 7}"/>
-        <feColorMatrix type="matrix" values="0.5 0.5 0 0 0  0.5 0.5 0 0 0  0.5 0.5 0 0 0  0 0 0 0 1"/>
-      </filter>`,
-    ),
-  )
-    .greyscale()
-    .normalise()
-    .toBuffer();
-  const lift = [0, 7, -5, 4][i];
-  const toned = await sharp(grain)
-    .toColourspace("srgb")
-    .linear([0.3, 0.215, 0.15], [74 + lift, 47 + lift, 30 + lift])
-    .toBuffer();
-  planks.push({ input: toned, top: Math.round(i * plankH), left: 0 });
-}
-const seams = [1, 2, 3]
-  .map((i) => {
-    const y = Math.round(i * plankH);
-    return `<rect x="0" y="${y - 2}" width="${W}" height="3" fill="#000" opacity=".5"/><rect x="0" y="${y + 1}" width="${W}" height="1" fill="#fff" opacity=".09"/>`;
-  })
-  .join("");
-await sharp({ create: { width: W, height: H, channels: 3, background: "#4b301f" } })
-  .composite([
-    ...planks,
-    { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${seams}</svg>`) },
-  ])
-  .webp({ quality: 72 })
-  .toFile(out("desk.webp"));
 console.log("Textures written to public/textures");

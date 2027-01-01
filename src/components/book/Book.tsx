@@ -320,7 +320,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
           {double && settled === "open" && phase === "open" && leftHalf(true)}
 
           <div className="absolute" style={{ left: 0, top: BOARD, width: 0, height: 0, zIndex: 20 }}>
-            <Ribbon x={double ? spineX : BOARD + 22} visible={visible} turnKey={turns} closed={double && !(settled === "open" && phase === "open")} />
+            <Ribbon x={double ? spineX : BOARD + 22} visible={visible} turnKey={turns} closed={double && !(settled === "open" && phase === "open")} shut={closed} onOpen={settled === "closed" ? onOpen : undefined} />
           </div>
 
           {turn && (

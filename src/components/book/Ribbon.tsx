@@ -28,11 +28,17 @@ export function Ribbon({
   visible,
   turnKey,
   closed,
+  shut,
+  onOpen,
 }: {
   x: number;
   visible: number[];
   turnKey: number;
+  /** Tucks the ribbon inside the spine of the closed book. */
   closed: boolean;
+  /** The cover is closed, so the ribbon opens the book at its page. */
+  shut: boolean;
+  onOpen?: () => void;
 }) {
   const color: RibbonColor = useDiary((s) => s.prefs.ribbon);
   const bookmark = useDiary((s) => s.prefs.bookmark);
@@ -54,8 +60,15 @@ export function Ribbon({
     });
   }, [turnKey, here, sway, still]);
 
-  const label = here ? "Lift the ribbon off this page" : has ? `Go to page ${marked}` : "Mark this page";
+  const label = shut ? (has ? `Open at page ${marked}` : "Open the diary") : here ? "Lift the ribbon off this page" : has ? `Go to page ${marked}` : "Mark this page";
   const onClick = () => {
+    if (shut) {
+      // Mid-swing the cover is left to finish closing first.
+      if (!onOpen) return;
+      if (has) goToEntry(bookmark!);
+      onOpen();
+      return;
+    }
     if (has && !here) goToEntry(bookmark!);
     else if (here) toggleBookmark(bookmark);
     else {
@@ -77,7 +90,7 @@ export function Ribbon({
       transition={{ type: "spring", stiffness: 120, damping: 16 }}
       onClick={onClick}
       aria-label={label}
-      aria-pressed={here}
+      aria-pressed={shut ? undefined : here}
     >
       <span className="ribbon-head" style={cloth} />
       <motion.span
@@ -95,7 +108,7 @@ export function Ribbon({
       >
         <span className="ribbon-cloth" style={cloth} />
       </motion.span>
-      <span className="ribbon-label">{label}</span>
+      <span className={`ribbon-label ${shut && closed ? "on-left" : ""}`}>{label}</span>
     </motion.button>
   );
 }
