@@ -73,12 +73,21 @@ export function Book({ scale, double, phase, onOpen }: Props) {
     const focused = document.activeElement as HTMLElement | null;
     if (focused?.closest(".page-face")) focused.blur();
     progress.set(forward ? 0 : 1);
-    playing.current = animate(progress, forward ? 1 : 0, {
-      duration,
-      ease: EASE,
-      onComplete: () => finish(turn.to),
+    // The clock starts once the leaf is on screen. Started any sooner, a slow phone would spend
+    // the first part of the turn preparing the leaf and then jump into the middle of it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        playing.current = animate(progress, forward ? 1 : 0, {
+          duration,
+          ease: EASE,
+          onComplete: () => finish(turn.to),
+        });
+      });
     });
-    return () => playing.current?.stop();
+    return () => {
+      cancelAnimationFrame(frame);
+      playing.current?.stop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pace is fixed once a page starts turning
   }, [turn, progress, finish]);
 
@@ -106,7 +115,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
   );
 
   /* Dragging a page by its corner. */
-  const span = (double ? 2 : 1.4) * PAGE_W * scale;
+  const span = (double ? 2 : 1.15) * PAGE_W * scale;
   const cornerDown = (e: PointerEvent<HTMLButtonElement>, dir: 1 | -1) => {
     if (turn || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -136,7 +145,7 @@ export function Book({ scale, double, phase, onOpen }: Props) {
     if (!d.moved) return turnBy(d.dir);
     const done = d.dir === 1 ? progress.get() : 1 - progress.get();
     const speed = -progress.getVelocity() * -d.dir;
-    const complete = e.type !== "pointercancel" && (done > 0.4 || speed > 0.7);
+    const complete = e.type !== "pointercancel" && (done > 0.3 || speed > 0.5);
     const to = shown + d.dir;
     const end = (d.dir === 1) === complete ? 1 : 0;
     playing.current = animate(progress, end, {

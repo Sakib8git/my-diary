@@ -17,27 +17,21 @@ const canvasStyle = { width: PAGE_W, height: PAGE_H } as const;
 export const StaticInk = memo(function StaticInk({
   strokes,
   density,
-  from = 0,
-  width = PAGE_W,
 }: {
   strokes: Stroke[];
   density: number;
-  /** Left edge and width of the slice to show, in page units. */
-  from?: number;
-  width?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    canvas.width = Math.max(1, Math.round(width * density));
-    canvas.height = Math.round(PAGE_H * density);
-    canvas.getContext("2d")!.drawImage(inkBitmap(strokes, density), -Math.round(from * density), 0);
-  }, [strokes, density, from, width]);
+    const drawn = inkBitmap(strokes, density);
+    canvas.width = drawn.width;
+    canvas.height = drawn.height;
+    canvas.getContext("2d")!.drawImage(drawn, 0, 0);
+  }, [strokes, density]);
   if (!strokes.length) return null;
-  return (
-    <canvas ref={ref} className="ink-canvas" style={{ left: from, width, height: PAGE_H }} />
-  );
+  return <canvas ref={ref} className="ink-canvas" style={canvasStyle} />;
 });
 
 const ring = (d: number) => {

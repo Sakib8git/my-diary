@@ -519,22 +519,26 @@ button:disabled {
   width: 560px;
   height: 800px;
 }
-.strip-shade {
+/* Two fades laid over each other blend from one shade to the next across the strip. */
+.veil {
   position: absolute;
   inset: 0;
+  opacity: 0;
+  will-change: opacity;
 }
-.front > .strip-shade {
-  background:
-    linear-gradient(90deg, rgb(255 250 240 / var(--front-light-a, 0)), rgb(255 250 240 / var(--front-light-b, 0))),
-    linear-gradient(90deg, rgb(44 26 12 / var(--front-dark-a, 0)), rgb(44 26 12 / var(--front-dark-b, 0)));
+.veil.near,
+.back > .veil.far {
+  background: linear-gradient(90deg, rgb(44 26 12), rgb(44 26 12 / 0));
 }
-/* The back is seen through the sheet, so its near and far sides swap. */
-.back > .strip-shade {
-  background:
-    linear-gradient(270deg, rgb(255 250 240 / var(--back-light-a, 0)), rgb(255 250 240 / var(--back-light-b, 0))),
-    linear-gradient(270deg, rgb(44 26 12 / var(--back-dark-a, 0)), rgb(44 26 12 / var(--back-dark-b, 0)));
+.veil.far,
+.back > .veil.near {
+  background: linear-gradient(270deg, rgb(44 26 12), rgb(44 26 12 / 0));
+}
+.veil.glow {
+  background: #fffaf0;
 }
 .leaf-shadow {
+  will-change: transform, opacity;
   position: absolute;
   top: 0;
   width: 560px;
@@ -1679,6 +1683,16 @@ button:disabled {
   }
 }
 @media (pointer: coarse) {
+  /* Animating width lays the page out again on every frame. */
+  .page-stack {
+    transition: none;
+  }
+  .ribbon-tail {
+    filter: none;
+  }
+  .veil.glow {
+    display: none;
+  }
   .tool {
     min-width: 40px;
     height: 40px;

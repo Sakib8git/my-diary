@@ -2,6 +2,7 @@
 
 import { useEditorState, type Editor } from "@tiptap/react";
 import { useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   FONT_IDS,
   FONTS,
@@ -111,10 +112,15 @@ function WriteTools() {
   const ref = useUi((s) => s.editor);
   const pen = useDiary((s) => s.prefs.pen);
   const highlight = useUi((s) => s.highlight);
-  const block = useDiary((s) => {
-    const el = ref && s.pages[ref.entryId]?.content.elements.find((e) => e.id === ref.elementId);
-    return el?.type === "text" ? el : undefined;
-  });
+  // Only the style, so that typing does not redraw the toolbar.
+  const block = useDiary(
+    useShallow((s) => {
+      const el = ref && s.pages[ref.entryId]?.content.elements.find((e) => e.id === ref.elementId);
+      return el?.type === "text"
+        ? { font: el.font, size: el.size, color: el.color, spacing: el.spacing }
+        : undefined;
+    }),
+  );
   const now = useEditorState({
     editor: ref?.instance ?? null,
     selector: ({ editor }) => {

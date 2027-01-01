@@ -45,13 +45,12 @@ function DateLine({ date }: { date: string }) {
   );
 }
 
-/** A page as a picture of itself, for the leaf in motion. `slice` limits the ink to a strip. */
+/** A page as a picture of itself, for the leaf in motion. */
 export const StaticFace = memo(function StaticFace({
   page,
   side,
   scale,
-  slice,
-}: FaceProps & { slice?: { from: number; width: number } }) {
+}: FaceProps) {
   const entry = useEntry(page);
   const content = useDiary((s) => (entry ? s.pages[entry.id]?.content : undefined));
   const paper = useDiary((s) => s.prefs.paper);
@@ -87,7 +86,7 @@ export const StaticFace = memo(function StaticFace({
       )}
       {content && (
         <div className="ink-layer" style={{ zIndex: 3 }}>
-          <StaticInk strokes={content.strokes} density={inkDensity(scale)} {...slice} />
+          <StaticInk strokes={content.strokes} density={inkDensity(scale)} />
         </div>
       )}
       {page > 0 && <Folio page={page} />}

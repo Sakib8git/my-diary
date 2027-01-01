@@ -12,6 +12,7 @@ import {
   openSession,
   redo,
   setPrefs,
+  settleEntries,
   startEntry,
   undo,
   useDiary,
@@ -141,7 +142,10 @@ export function DiaryRoom({ profile }: { profile: UserProfile }) {
     <div className="room">
       <header className={`topbar ${open ? "" : "is-quiet"}`}>
         <div className="flex items-center gap-1">
-          <button type="button" className="tool light" aria-label="Pages" title="Pages, dates and search" disabled={!open} onClick={() => setUi({ panel: "entries" })}>
+          <button type="button" className="tool light" aria-label="Pages" title="Pages, dates and search" disabled={!open} onClick={() => {
+            settleEntries();
+            setUi({ panel: "entries" });
+          }}>
             <ListIcon />
           </button>
           <button type="button" className="tool light" aria-label="New page for today" title="New page for today" disabled={!open} onClick={() => startEntry()}>

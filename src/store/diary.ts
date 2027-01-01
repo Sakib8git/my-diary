@@ -76,7 +76,7 @@ const set = useDiary.setState;
 
 const SAVE_DELAY = 900;
 const SAVE_MAX_WAIT = 5000;
-const DRAFT_DELAY = 250;
+const DRAFT_DELAY = 500;
 
 interface Dirty {
   version: number;
@@ -87,6 +87,8 @@ const dirty = new Map<string, Dirty>();
 /** The version most recently handed to the backend, by entry. */
 const sent = new Map<string, number>();
 const undrafted = new Set<string>();
+/** Pages edited since their entry (text, time, revision) was last brought up to date, by edit time. */
+const stale = new Map<string, number>();
 let version = 0;
 let firstDirtyAt = 0;
 let failures = 0;
@@ -112,13 +114,32 @@ function refreshSaveState() {
   if (get().save !== next) set({ save: next });
 }
 
+function currentMeta(id: string): EntryMeta | undefined {
+  const meta = get().entries.find((e) => e.id === id);
+  const page = get().pages[id];
+  const at = stale.get(id);
+  if (!meta || !at || page?.status !== "ready") return meta;
+  return { ...meta, text: pageText(page.content), updatedAt: at, rev: page.rev };
+}
+
+/**
+ * Brings the entry list up to date with what has been written. Kept off the path of every
+ * keystroke, because the whole book listens to this list.
+ */
+export function settleEntries() {
+  if (!stale.size) return;
+  const entries = get().entries.map((e) => (stale.has(e.id) ? currentMeta(e.id)! : e));
+  stale.clear();
+  set({ entries });
+}
+
 function writeDrafts() {
   clearTimeout(draftTimer);
   draftTimer = undefined;
-  const { profile, entries, pages } = get();
+  const { profile, pages } = get();
   if (!profile) return;
   for (const id of undrafted) {
-    const meta = entries.find((e) => e.id === id);
+    const meta = currentMeta(id);
     const page = pages[id];
     const d = dirty.get(id);
     if (!meta || !d || page?.status !== "ready") continue;
@@ -145,6 +166,7 @@ function markDirty(id: string, isNew = false) {
 export async function flush(): Promise<void> {
   clearTimeout(saveTimer);
   firstDirtyAt = 0;
+  settleEntries();
   if (undrafted.size) writeDrafts();
   const { backend, entries, pages, profile } = get();
   if (!backend || !profile) return;
@@ -275,6 +297,7 @@ export function closeSession() {
   dirty.clear();
   sent.clear();
   undrafted.clear();
+  stale.clear();
   failed = false;
   failures = 0;
   firstDirtyAt = 0;
@@ -393,14 +416,13 @@ export async function loadPage(id: string, force = false) {
   }
 }
 
-function touch(id: string, content: PageContent, meta: Partial<EntryMeta> = {}) {
-  const rev = newId();
-  set((s) => ({
-    entries: s.entries.map((e) =>
-      e.id === id ? { ...e, ...meta, text: pageText(content), updatedAt: Date.now(), rev } : e,
-    ),
-    pages: { ...s.pages, [id]: { status: "ready", content, rev } },
-  }));
+function touch(id: string, content: PageContent, meta?: Partial<EntryMeta>) {
+  set((s) => ({ pages: { ...s.pages, [id]: { status: "ready", content, rev: newId() } } }));
+  stale.set(id, Date.now());
+  if (meta) {
+    settleEntries();
+    set((s) => ({ entries: s.entries.map((e) => (e.id === id ? { ...e, ...meta } : e)) }));
+  }
   markDirty(id);
 }
 
@@ -591,6 +613,7 @@ export async function deleteEntry(id: string) {
   dirty.delete(id);
   sent.delete(id);
   undrafted.delete(id);
+  stale.delete(id);
   clearDraft(profile.uid, id);
   loading.delete(id);
   useUi.getState().set({ editor: null, selected: null, focus: null });
